@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Events\NuovoMessaggio;
 use App\Models\TicketMessage;
+use Illuminate\Http\Request;
 
 class TicketMessageController extends Controller
 {
     public function store(Request $request, int $ticketId)
     {
-            $validated = $request->validate([
+        $validated = $request->validate([
             'messaggio' => 'required|string',
             'user_id'   => 'required|exists:users,id',
         ]);
@@ -20,6 +21,11 @@ class TicketMessageController extends Controller
             'messaggio' => $validated['messaggio'],
         ]);
 
-        return response()->json($message->load('user'), 201);
+        $message->load('user');
+
+        // Broadcast in tempo reale
+        broadcast(new NuovoMessaggio($message))->toOthers();
+
+        return response()->json($message, 201);
     }
 }
