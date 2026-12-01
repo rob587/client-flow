@@ -10,31 +10,35 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'role'     => 'sometimes|in:admin,operatore,cliente',
-            'client_id' => 'sometimes|nullable|exists:clients,id',
-        ]);
+{
+    $validated = $request->validate([
+        'name'     => 'required|string|max:255',
+        'email'    => 'required|email|unique:users',
+        'password' => 'required|string|min:8|confirmed',
+    ]);
 
-        $user = User::create([
-            'name'     => $validated['name'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role'     => $validated['role'] ?? 'cliente',
-            'client_id' => $validated['client_id'] ?? null,
-        ]);
+    // Crea automaticamente il Client
+    $client = \App\Models\Client::create([
+        'nome'  => $validated['name'],
+        'email' => $validated['email'],
+    ]);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+    // Crea l'utente con ruolo cliente e client_id collegato
+    $user = User::create([
+        'name'      => $validated['name'],
+        'email'     => $validated['email'],
+        'password'  => Hash::make($validated['password']),
+        'role'      => 'cliente',
+        'client_id' => $client->id,
+    ]);
 
-        return response()->json([
-            'user'  => $user,
-            'token' => $token,
-        ], 201);
+    $token = $user->createToken('auth_token')->plainTextToken;
 
-    }
+    return response()->json([
+        'user'  => $user,
+        'token' => $token,
+    ], 201);
+}
 
     public function login(Request $request)
     {
