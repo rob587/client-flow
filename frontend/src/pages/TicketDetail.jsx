@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Send, User } from "lucide-react";
 import api from "../api/axios";
 import Sidebar from "../components/Sidebar";
+import echo from "../echo";
 
 const statusBadge = {
     aperto: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
@@ -31,6 +32,32 @@ export default function TicketDetail() {
             .catch(() => navigate("/tickets"))
             .finally(() => setLoading(false));
     }, [id]);
+
+    useEffect(() => {
+        if (!ticket) return;
+
+        const channel = echo.channel(`ticket.${id}`);
+
+        channel.listen(".nuovo.messaggio", (e) => {
+            setTicket((prev) => ({
+                ...prev,
+                messages: [
+                    ...(prev.messages ?? []),
+                    {
+                        id: e.id,
+                        messaggio: e.messaggio,
+                        ticket_id: e.ticket_id,
+                        user: e.user,
+                        created_at: e.created_at,
+                    },
+                ],
+            }));
+        });
+
+        return () => {
+            echo.leaveChannel(`ticket.${id}`);
+        };
+    }, [ticket?.id]);
 
     const handleStatus = async (nuovoStatus) => {
         try {
